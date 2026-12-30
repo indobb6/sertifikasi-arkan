@@ -1,16 +1,6 @@
 // --- FITUR AUTENTIKASI (LOGIN & LOGOUT) ---
 
 function viewLogin() {
-    const bioButtonHtml = `
-        <button id="btnBiometricLogin" onclick="loginBiometric()" class="w-full bg-emerald-50 text-emerald-800 py-3.5 mt-3 rounded-xl font-bold hover:bg-emerald-100 transition border border-emerald-200 active:scale-95 flex items-center justify-center gap-2.5 text-sm">
-            <span class="flex items-center gap-1.5 shrink-0">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 008 11a4 4 0 118 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0015.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 008 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4"></path></svg>
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V6a2 2 0 012-2h2M4 16v2a2 2 0 002 2h2m8-16h2a2 2 0 012 2v2m-4 12h2a2 2 0 002-2v-2M9 10h.01M15 10h.01M9.5 15a3.5 3.5 0 005 0"></path></svg>
-            </span>
-            <span>Masuk Cepat Menggunakan Biometrik</span>
-        </button>
-    `;
-
     return `
         <div class="min-h-screen flex items-center justify-center bg-gray-900 px-4 py-8 relative overflow-hidden">
             <div class="absolute inset-0 opacity-10 pointer-events-none" style="background-image: radial-gradient(#ffffff 1px, transparent 1px); background-size: 24px 24px;"></div>
@@ -35,8 +25,13 @@ function viewLogin() {
                     </div>
                     <div id="loginError" class="text-red-500 text-xs font-bold hidden text-center bg-red-50 py-3 rounded-lg px-3 border border-red-100"></div>
                     
-                    <button id="btnLogin" onclick="login('admin')" class="w-full bg-gray-900 text-white py-3.5 mt-2 rounded-xl font-bold hover:bg-gray-800 transition shadow-lg shadow-gray-300 active:scale-95 border border-gray-900 tracking-wide">Masuk Dashboard</button>
-                    ${bioButtonHtml}
+                    <div class="flex items-stretch gap-2.5 mt-2">
+                        <button id="btnLogin" onclick="login('admin')" class="flex-1 bg-gray-900 text-white py-3.5 rounded-xl font-bold hover:bg-gray-800 transition shadow-lg shadow-gray-300 active:scale-95 border border-gray-900 tracking-wide">Masuk Dashboard</button>
+                        <button id="btnBiometricLogin" onclick="loginBiometric()" title="Masuk Cepat Menggunakan Biometrik" aria-label="Masuk Cepat Menggunakan Biometrik" class="bg-gray-900 text-white px-4 py-3.5 rounded-xl hover:bg-gray-800 transition shadow-lg shadow-gray-300 active:scale-95 border border-gray-900 flex items-center justify-center gap-1.5 shrink-0">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 008 11a4 4 0 118 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0015.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 008 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4"></path></svg>
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V6a2 2 0 012-2h2M4 16v2a2 2 0 002 2h2m8-16h2a2 2 0 012 2v2m-4 12h2a2 2 0 002-2v-2M9 10h.01M15 10h.01M9.5 15a3.5 3.5 0 005 0"></path></svg>
+                        </button>
+                    </div>
                 </div>
 
                 <div class="mt-8 flex items-center justify-center">

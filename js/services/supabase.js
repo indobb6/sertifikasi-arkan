@@ -177,7 +177,7 @@ const server = {
         if (btn) {
             btn.disabled = true;
             btn.classList.add('opacity-70');
-            btn.innerText = 'Memverifikasi biometrik...';
+            btn.innerHTML = '<div class="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>';
         }
 
         try {
