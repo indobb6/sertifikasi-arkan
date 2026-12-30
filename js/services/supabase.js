@@ -168,6 +168,61 @@ const server = {
         }
     },
 
+    loginWithBiometric: async () => {
+        const btn = document.getElementById('btnBiometricLogin');
+        const err = document.getElementById('loginError');
+        if (err) err.classList.add('hidden');
+
+        const originalHtml = btn ? btn.innerHTML : '';
+        if (btn) {
+            btn.disabled = true;
+            btn.classList.add('opacity-70');
+            btn.innerText = 'Memverifikasi biometrik...';
+        }
+
+        try {
+            const { refreshToken, record } = await biometric.verifyAndGetRefreshToken();
+            const { data, error } = await supabaseClient.auth.refreshSession({ refresh_token: refreshToken });
+
+            if (error || !data || !data.session) {
+                biometric.disable();
+                throw new Error("Sesi biometrik sudah kedaluwarsa. Silakan login ulang dengan username & password.");
+            }
+
+            await biometric.updateRefreshToken(data.session.refresh_token);
+
+            const profile = await fetchPengujiProfile(data.session.user.id, record.username);
+            if (!profile) {
+                await supabaseClient.auth.signOut({ scope: 'local' });
+                throw new Error("Data profil penguji tidak ditemukan.");
+            }
+
+            state.userId = data.session.user.id;
+            state.role = profile.role;
+            state.namaPenguji = profile.nama;
+            state.username = profile.username;
+
+            const session = { role: state.role, nama: state.namaPenguji, username: state.username, lastView: 'dashboard' };
+            localStorage.setItem('userSession_Arkan', JSON.stringify(session));
+
+            navigate('dashboard');
+            showToast(`Ahlan wa sahlan, ${state.namaPenguji}!`);
+        } catch (error) {
+            if (btn) {
+                btn.disabled = false;
+                btn.classList.remove('opacity-70');
+                btn.innerHTML = originalHtml;
+            }
+            if (err) {
+                const msg = error.name === 'NotAllowedError'
+                    ? 'Verifikasi biometrik dibatalkan atau waktu habis.'
+                    : error.message;
+                err.innerText = msg;
+                err.classList.remove('hidden');
+            }
+        }
+    },
+
     updateProfil: async (oldPassword, newPassword, newNama) => {
         const btn = document.getElementById('btnUpdateProfil');
         const err = document.getElementById('profilError');

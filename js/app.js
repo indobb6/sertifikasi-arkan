@@ -53,6 +53,7 @@ function render() {
     if (state.view === 'penilaian') generateSurahInputs();
     if (state.view === 'dashboard' && state.role !== 'pengunjung') initDashboardChart();
     if (state.view === 'laporan' && state.searchLaporan) filterLaporanDOM();
+    if (state.view === 'profil') initBiometricProfilUI();
 }
 
 // Inisialisasi aplikasi

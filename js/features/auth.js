@@ -1,6 +1,14 @@
 // --- FITUR AUTENTIKASI (LOGIN & LOGOUT) ---
 
 function viewLogin() {
+    const bioRecord = (typeof biometric !== 'undefined') ? biometric.getRecord() : null;
+    const bioButtonHtml = bioRecord ? `
+        <button id="btnBiometricLogin" onclick="loginBiometric()" class="w-full bg-emerald-50 text-emerald-800 py-3.5 mt-3 rounded-xl font-bold hover:bg-emerald-100 transition border border-emerald-200 active:scale-95 flex items-center justify-center gap-2 text-sm">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 008 11a4 4 0 118 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0015.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 008 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4"></path></svg>
+            <span>Masuk Cepat (${bioRecord.nama || bioRecord.username})</span>
+        </button>
+    ` : '';
+
     return `
         <div class="min-h-screen flex items-center justify-center bg-gray-900 px-4 py-8 relative overflow-hidden">
             <div class="absolute inset-0 opacity-10 pointer-events-none" style="background-image: radial-gradient(#ffffff 1px, transparent 1px); background-size: 24px 24px;"></div>
@@ -26,6 +34,7 @@ function viewLogin() {
                     <div id="loginError" class="text-red-500 text-xs font-bold hidden text-center bg-red-50 py-3 rounded-lg px-3 border border-red-100"></div>
                     
                     <button id="btnLogin" onclick="login('admin')" class="w-full bg-gray-900 text-white py-3.5 mt-2 rounded-xl font-bold hover:bg-gray-800 transition shadow-lg shadow-gray-300 active:scale-95 border border-gray-900 tracking-wide">Masuk Dashboard</button>
+                    ${bioButtonHtml}
                 </div>
 
                 <div class="mt-8 flex items-center justify-center">
@@ -65,8 +74,13 @@ function login(role) {
     }
 }
 
+function loginBiometric() {
+    server.loginWithBiometric();
+}
+
 async function logout() {
     const wasPengunjung = state.role === 'pengunjung';
+    const hasBio = (typeof biometric !== 'undefined') && biometric.isEnrolledForUser(state.username);
     state.role = null;
     state.namaPenguji = null;
     state.username = null;
@@ -74,7 +88,7 @@ async function logout() {
     localStorage.removeItem('userSession_Arkan');
     if (supabaseClient && !wasPengunjung) {
         try {
-            await supabaseClient.auth.signOut();
+            await supabaseClient.auth.signOut({ scope: hasBio ? 'local' : 'global' });
         } catch (_) {
             // Abaikan error signOut jaringan agar tetap kembali ke halaman login
         }
