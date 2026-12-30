@@ -10,6 +10,13 @@ const DEFAULT_SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3Mi
 
 const SUPABASE_URL = ENV.SUPABASE_URL || DEFAULT_SUPABASE_URL; 
 const SUPABASE_ANON_KEY = ENV.SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY;
+const AUTH_EMAIL_DOMAIN = 'arkan.local';
+
+function toAuthEmail(usernameOrEmail) {
+    const trimmed = (usernameOrEmail || '').trim().toLowerCase();
+    if (!trimmed) return '';
+    return trimmed.includes('@') ? trimmed : `${trimmed}@${AUTH_EMAIL_DOMAIN}`;
+}
 
 const supabaseClient = (window.supabase && SUPABASE_URL && SUPABASE_ANON_KEY)
     ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
@@ -49,6 +56,7 @@ let state = {
     filterLaporan: null, // Filter khusus untuk sesi arsip { tahunAjaran, semester }
     namaPenguji: null,
     username: null,
+    userId: null,
     sortLaporan: 'terbaru',
     searchLaporan: ''
 };
@@ -56,8 +64,12 @@ let state = {
 const savedSession = localStorage.getItem('userSession_Arkan');
 if (savedSession) {
     const sessionData = JSON.parse(savedSession);
-    state.role = sessionData.role;
-    state.namaPenguji = sessionData.nama;
-    state.username = sessionData.username;
-    state.view = sessionData.lastView || 'dashboard'; // Memuat halaman terakhir (auto-resume)
+    if (sessionData.role === 'pengunjung') {
+        state.role = sessionData.role;
+        state.namaPenguji = sessionData.nama;
+        state.username = null;
+        state.view = sessionData.lastView || 'dashboard';
+    } else {
+        state.view = sessionData.lastView || 'dashboard';
+    }
 }

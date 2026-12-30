@@ -21,7 +21,7 @@ function viewLogin() {
                     </div>
                     <div>
                         <label class="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1.5">Password</label>
-                        <input type="password" id="password" class="block w-full px-4 py-3.5 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-gray-900 focus:border-gray-900 transition text-sm outline-none font-medium" placeholder="Masukkan password">
+                        <input type="password" id="password" onkeydown="if(event.key==='Enter') login('admin')" class="block w-full px-4 py-3.5 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-gray-900 focus:border-gray-900 transition text-sm outline-none font-medium" placeholder="Masukkan password">
                     </div>
                     <div id="loginError" class="text-red-500 text-xs font-bold hidden text-center bg-red-50 py-3 rounded-lg px-3 border border-red-100"></div>
                     
@@ -65,10 +65,19 @@ function login(role) {
     }
 }
 
-function logout() {
+async function logout() {
+    const wasPengunjung = state.role === 'pengunjung';
     state.role = null;
     state.namaPenguji = null;
     state.username = null;
+    state.userId = null;
     localStorage.removeItem('userSession_Arkan');
+    if (supabaseClient && !wasPengunjung) {
+        try {
+            await supabaseClient.auth.signOut();
+        } catch (_) {
+            // Abaikan error signOut jaringan agar tetap kembali ke halaman login
+        }
+    }
     navigate('login');
 }

@@ -1,9 +1,46 @@
 // --- SUPABASE BACKEND INTEGRATION ---
+let authListenerRegistered = false;
+
+async function fetchPengujiProfile(userId, fallbackUsername = null) {
+    let { data: profile, error } = await supabaseClient
+        .from('penguji')
+        .select('id, nama, username, role, user_id')
+        .eq('user_id', userId)
+        .maybeSingle();
+
+    if (!error && !profile && fallbackUsername) {
+        const res = await supabaseClient
+            .from('penguji')
+            .select('id, nama, username, role, user_id')
+            .eq('username', fallbackUsername)
+            .maybeSingle();
+        profile = res.data;
+        error = res.error;
+    }
+
+    if (error) throw error;
+    return profile;
+}
+
 const server = {
     init: async () => {
         if (!supabaseClient || !SUPABASE_URL || !SUPABASE_ANON_KEY) {
             showToast("Konfigurasi Supabase belum diatur. Silakan buat file js/env.js.", "error");
             return;
+        }
+
+        if (!authListenerRegistered) {
+            authListenerRegistered = true;
+            supabaseClient.auth.onAuthStateChange((event) => {
+                if (event === 'SIGNED_OUT' && state.role && state.role !== 'pengunjung') {
+                    state.role = null;
+                    state.namaPenguji = null;
+                    state.username = null;
+                    state.userId = null;
+                    localStorage.removeItem('userSession_Arkan');
+                    navigate('login');
+                }
+            });
         }
 
         const appEl = document.getElementById('app');
@@ -12,6 +49,31 @@ const server = {
         }
         
         try {
+            const { data: { session } } = await supabaseClient.auth.getSession();
+            if (session && session.user) {
+                const emailUser = (session.user.email || '').split('@')[0];
+                const profile = await fetchPengujiProfile(session.user.id, emailUser);
+                if (profile) {
+                    state.userId = session.user.id;
+                    state.role = profile.role;
+                    state.namaPenguji = profile.nama;
+                    state.username = profile.username;
+                    const saved = JSON.parse(localStorage.getItem('userSession_Arkan') || '{}');
+                    state.view = (saved.lastView && saved.lastView !== 'login') ? saved.lastView : 'dashboard';
+                } else {
+                    await supabaseClient.auth.signOut();
+                    state.role = null;
+                    state.view = 'login';
+                }
+            } else if (state.role !== 'pengunjung') {
+                state.role = null;
+                state.namaPenguji = null;
+                state.username = null;
+                state.userId = null;
+                state.view = 'login';
+                localStorage.removeItem('userSession_Arkan');
+            }
+
             const { data: dataSertif, error: errSertif } = await supabaseClient.from('sertifikasi').select('*').order('tanggal', { ascending: false });
             if (errSertif) throw errSertif;
 
@@ -57,21 +119,35 @@ const server = {
         btn.classList.add('opacity-70');
 
         try {
-            const { data, error } = await supabaseClient
-                .from('penguji')
-                .select('*')
-                .eq('username', username)
-                .eq('password', password)
-                .single();
+            const authEmail = toAuthEmail(username);
+            const { data, error } = await supabaseClient.auth.signInWithPassword({
+                email: authEmail,
+                password
+            });
+
+            if (error) {
+                btn.innerText = 'Masuk Dashboard';
+                btn.disabled = false;
+                btn.classList.remove('opacity-70');
+                const msg = error.message.toLowerCase();
+                err.innerText = msg.includes('invalid')
+                    ? "Username atau password salah!"
+                    : "Error Supabase Auth: " + error.message;
+                err.classList.remove('hidden');
+                return;
+            }
+
+            const profile = await fetchPengujiProfile(data.user.id, username.trim());
 
             btn.innerText = 'Masuk Dashboard';
             btn.disabled = false;
             btn.classList.remove('opacity-70');
 
-            if (data) {
-                state.role = data.role;
-                state.namaPenguji = data.nama;
-                state.username = data.username;
+            if (profile) {
+                state.userId = data.user.id;
+                state.role = profile.role;
+                state.namaPenguji = profile.nama;
+                state.username = profile.username;
                 
                 const session = { role: state.role, nama: state.namaPenguji, username: state.username, lastView: 'dashboard' };
                 localStorage.setItem('userSession_Arkan', JSON.stringify(session));
@@ -79,7 +155,8 @@ const server = {
                 navigate('dashboard');
                 showToast(`Ahlan wa sahlan, ${state.namaPenguji}!`);
             } else {
-                err.innerText = "Username atau password salah!";
+                await supabaseClient.auth.signOut();
+                err.innerText = "Akun berhasil diautentikasi, tetapi data profil penguji tidak ditemukan.";
                 err.classList.remove('hidden');
             }
         } catch (error) {
@@ -100,31 +177,41 @@ const server = {
         btn.disabled = true;
 
         try {
-            const { data: checkData } = await supabaseClient
-                .from('penguji')
-                .select('*')
-                .eq('username', state.username)
-                .eq('password', oldPassword)
-                .single();
+            const { error: verifyError } = await supabaseClient.auth.signInWithPassword({
+                email: toAuthEmail(state.username),
+                password: oldPassword
+            });
 
-            if (!checkData) {
+            if (verifyError) {
                 throw new Error("Password saat ini (lama) tidak cocok!");
             }
 
-            const updatePayload = { nama: newNama };
             if (newPassword && newPassword.trim() !== '') {
-                updatePayload.password = newPassword;
+                const cleanNewPass = newPassword.trim();
+                if (cleanNewPass.length < 6) {
+                    throw new Error("Password baru minimal 6 karakter!");
+                }
+                const { error: passError } = await supabaseClient.auth.updateUser({
+                    password: cleanNewPass
+                });
+                if (passError) throw passError;
             }
 
-            const { error } = await supabaseClient
+            let updateQuery = supabaseClient
                 .from('penguji')
-                .update(updatePayload)
-                .eq('username', state.username);
+                .update({ nama: newNama });
 
+            if (state.userId) {
+                updateQuery = updateQuery.eq('user_id', state.userId);
+            } else {
+                updateQuery = updateQuery.eq('username', state.username);
+            }
+
+            const { error } = await updateQuery;
             if (error) throw error;
 
             showToast("Profil diperbarui. Silakan login kembali.");
-            logout(); 
+            await logout();
         } catch (error) {
             err.innerText = error.message;
             err.classList.remove('hidden');

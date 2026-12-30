@@ -32,7 +32,7 @@ function viewProfil() {
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-gray-600 uppercase tracking-wide mb-1">Password Baru</label>
-                    <input type="password" id="profilNewPass" placeholder="Biarkan kosong jika tidak ingin ganti sandi" class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-sm">
+                    <input type="password" id="profilNewPass" placeholder="Minimal 6 karakter (kosongkan jika tidak ganti)" class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-sm">
                 </div>
                 
                 <div id="profilError" class="text-red-600 text-xs font-bold hidden text-center bg-red-50 py-3 rounded-lg px-3 border border-red-100 mt-2"></div>
@@ -59,6 +59,11 @@ function submitProfil() {
     }
     if(!newNama) {
         err.innerText = "Nama tampilan tidak boleh kosong!";
+        err.classList.remove('hidden');
+        return;
+    }
+    if(newPass && newPass.length < 6) {
+        err.innerText = "Password baru minimal 6 karakter!";
         err.classList.remove('hidden');
         return;
     }
