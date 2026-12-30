@@ -31,7 +31,7 @@ const server = {
 
         if (!authListenerRegistered) {
             authListenerRegistered = true;
-            supabaseClient.auth.onAuthStateChange(async (event, session) => {
+            supabaseClient.auth.onAuthStateChange((event) => {
                 if (event === 'SIGNED_OUT' && state.role && state.role !== 'pengunjung') {
                     state.role = null;
                     state.namaPenguji = null;
@@ -39,12 +39,6 @@ const server = {
                     state.userId = null;
                     localStorage.removeItem('userSession_Arkan');
                     navigate('login');
-                } else if ((event === 'TOKEN_REFRESHED' || event === 'SIGNED_IN') && session?.refresh_token) {
-                    const emailUser = (session.user?.email || '').split('@')[0];
-                    const activeUser = state.username || emailUser;
-                    if (typeof biometric !== 'undefined' && biometric.isEnrolledForUser(activeUser)) {
-                        await biometric.updateRefreshToken(session.refresh_token);
-                    }
                 }
             });
         }
@@ -157,10 +151,6 @@ const server = {
                 
                 const session = { role: state.role, nama: state.namaPenguji, username: state.username, lastView: 'dashboard' };
                 localStorage.setItem('userSession_Arkan', JSON.stringify(session));
-
-                if (typeof biometric !== 'undefined' && biometric.isEnrolledForUser(profile.username) && data.session?.refresh_token) {
-                    await biometric.updateRefreshToken(data.session.refresh_token);
-                }
                 
                 navigate('dashboard');
                 showToast(`Ahlan wa sahlan, ${state.namaPenguji}!`);
@@ -191,24 +181,24 @@ const server = {
         }
 
         try {
-            const { refreshToken, record } = await biometric.verifyAndGetRefreshToken();
-            const { data, error } = await supabaseClient.auth.refreshSession({ refresh_token: refreshToken });
+            const { username, password, record } = await biometric.verifyAndGetCredentials();
+            const { data, error } = await supabaseClient.auth.signInWithPassword({
+                email: toAuthEmail(username),
+                password
+            });
 
             if (error || !data || !data.session) {
                 const errMsg = (error?.message || '').toLowerCase();
-                const isTokenInvalid = errMsg.includes('refresh') || errMsg.includes('token') || errMsg.includes('expired') || errMsg.includes('invalid');
-                if (isTokenInvalid || !error) {
+                if (errMsg.includes('invalid') || errMsg.includes('credentials')) {
                     biometric.disable();
-                    throw new Error(`Sesi biometrik sudah kedaluwarsa (${error?.message || 'token tidak valid'}). Silakan login ulang dengan username & password lalu aktifkan kembali.`);
+                    throw new Error("Kredensial biometrik sudah tidak cocok (password akun berubah). Silakan login manual lalu aktifkan ulang.");
                 }
-                throw new Error("Gagal menghubungkan ke server: " + error.message);
+                throw new Error("Gagal login ke Supabase: " + (error?.message || 'sesi tidak terbentuk'));
             }
-
-            await biometric.updateRefreshToken(data.session.refresh_token);
 
             const profile = await fetchPengujiProfile(data.session.user.id, record.username);
             if (!profile) {
-                await supabaseClient.auth.signOut({ scope: 'local' });
+                await supabaseClient.auth.signOut();
                 throw new Error("Data profil penguji tidak ditemukan.");
             }
 
@@ -265,6 +255,9 @@ const server = {
                     password: cleanNewPass
                 });
                 if (passError) throw passError;
+                if (typeof biometric !== 'undefined' && biometric.isEnrolledForUser(state.username)) {
+                    biometric.disable();
+                }
             }
 
             let updateQuery = supabaseClient

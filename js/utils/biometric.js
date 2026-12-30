@@ -1,7 +1,8 @@
 // =========================================================================
 // UTILITAS LOGIN CEPAT BIOMETRIK (WebAuthn + WebCrypto AES-GCM)
-// Menyimpan refresh token Supabase Auth terenkripsi di perangkat lokal
-// dan membukanya hanya setelah verifikasi sidik jari / Face ID berhasil.
+// Menyimpan kredensial terenkripsi di perangkat lokal dan membukanya
+// hanya setelah verifikasi sidik jari / Face ID berhasil, lalu membuat
+// sesi baru yang segar melalui Supabase Auth signInWithPassword.
 // =========================================================================
 
 const BIOMETRIC_STORAGE_KEY = 'biometricAuth_Arkan';
@@ -58,14 +59,14 @@ const biometric = {
         return bytes;
     },
 
-    _encryptToken: async (refreshToken) => {
+    _encryptPayload: async (payloadObj) => {
         const key = await crypto.subtle.generateKey(
             { name: 'AES-GCM', length: 256 },
             true,
             ['encrypt', 'decrypt']
         );
         const iv = crypto.getRandomValues(new Uint8Array(12));
-        const encoded = new TextEncoder().encode(refreshToken);
+        const encoded = new TextEncoder().encode(JSON.stringify(payloadObj));
         const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, encoded);
         const keyJwk = await crypto.subtle.exportKey('jwk', key);
         return {
@@ -75,7 +76,7 @@ const biometric = {
         };
     },
 
-    _decryptToken: async (record) => {
+    _decryptPayload: async (record) => {
         const key = await crypto.subtle.importKey(
             'jwk',
             record.keyJwk,
@@ -86,15 +87,15 @@ const biometric = {
         const iv = biometric._base64UrlToBytes(record.iv);
         const ciphertext = biometric._base64UrlToBytes(record.ciphertext);
         const decrypted = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ciphertext);
-        return new TextDecoder().decode(decrypted);
+        return JSON.parse(new TextDecoder().decode(decrypted));
     },
 
-    enroll: async ({ userId, username, nama, refreshToken }) => {
+    enroll: async ({ userId, username, nama, password }) => {
         if (!(await biometric.isSupported())) {
             throw new Error('Perangkat atau browser ini tidak mendukung login biometrik.');
         }
-        if (!refreshToken) {
-            throw new Error('Sesi login tidak ditemukan. Silakan login ulang terlebih dahulu.');
+        if (!username || !password) {
+            throw new Error('Username dan password wajib diisi untuk mengaktifkan biometrik.');
         }
 
         const challenge = crypto.getRandomValues(new Uint8Array(32));
@@ -129,7 +130,7 @@ const biometric = {
             throw new Error('Pendaftaran biometrik dibatalkan.');
         }
 
-        const encrypted = await biometric._encryptToken(refreshToken);
+        const encrypted = await biometric._encryptPayload({ username, password });
         const record = {
             credentialId: biometric._bytesToBase64Url(credential.rawId),
             username,
@@ -140,9 +141,9 @@ const biometric = {
         return record;
     },
 
-    verifyAndGetRefreshToken: async () => {
+    verifyAndGetCredentials: async () => {
         const record = biometric.getRecord();
-        if (!record || !record.credentialId) {
+        if (!record || !record.credentialId || !record.ciphertext) {
             throw new Error('Login biometrik belum diaktifkan di perangkat ini.');
         }
         if (!(await biometric.isSupported())) {
@@ -169,17 +170,11 @@ const biometric = {
             throw new Error('Verifikasi biometrik dibatalkan.');
         }
 
-        const refreshToken = await biometric._decryptToken(record);
-        return { refreshToken, record };
-    },
-
-    updateRefreshToken: async (newRefreshToken) => {
-        const record = biometric.getRecord();
-        if (!record || !newRefreshToken) return;
-        const encrypted = await biometric._encryptToken(newRefreshToken);
-        localStorage.setItem(BIOMETRIC_STORAGE_KEY, JSON.stringify({
-            ...record,
-            ...encrypted
-        }));
+        const payload = await biometric._decryptPayload(record);
+        if (!payload?.username || !payload?.password) {
+            biometric.disable();
+            throw new Error('Data biometrik lama tidak valid. Silakan login manual dan aktifkan ulang.');
+        }
+        return { ...payload, record };
     }
 };

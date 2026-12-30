@@ -80,7 +80,6 @@ function loginBiometric() {
 
 async function logout() {
     const wasPengunjung = state.role === 'pengunjung';
-    const hasBio = (typeof biometric !== 'undefined') && biometric.isEnrolledForUser(state.username);
     state.role = null;
     state.namaPenguji = null;
     state.username = null;
@@ -88,7 +87,7 @@ async function logout() {
     localStorage.removeItem('userSession_Arkan');
     if (supabaseClient && !wasPengunjung) {
         try {
-            await supabaseClient.auth.signOut({ scope: hasBio ? 'local' : 'global' });
+            await supabaseClient.auth.signOut();
         } catch (_) {
             // Abaikan error signOut jaringan agar tetap kembali ke halaman login
         }
