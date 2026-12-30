@@ -8,15 +8,29 @@
 const BIOMETRIC_STORAGE_KEY = 'biometricAuth_Arkan';
 
 const biometric = {
-    isSupported: async () => {
-        if (!window.isSecureContext || !window.PublicKeyCredential || !window.crypto?.subtle) {
-            return false;
+    getSupportDetail: async () => {
+        if (!window.isSecureContext) {
+            return { supported: false, platformAvailable: false, reason: 'Halaman harus diakses melalui HTTPS.' };
         }
+        if (!window.PublicKeyCredential || !navigator.credentials || !window.crypto?.subtle) {
+            return {
+                supported: false,
+                platformAvailable: false,
+                reason: 'Browser ini tidak mendukung WebAuthn. Jika membuka dari WhatsApp/aplikasi lain, silakan buka langsung di Safari (iOS) atau Chrome (Android).'
+            };
+        }
+        let platformAvailable = true;
         try {
-            return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+            platformAvailable = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
         } catch {
-            return false;
+            platformAvailable = false;
         }
+        return { supported: true, platformAvailable, reason: null };
+    },
+
+    isSupported: async () => {
+        const detail = await biometric.getSupportDetail();
+        return detail.supported;
     },
 
     getRecord: () => {
@@ -92,7 +106,7 @@ const biometric = {
 
     enroll: async ({ userId, username, nama, password }) => {
         if (!(await biometric.isSupported())) {
-            throw new Error('Perangkat atau browser ini tidak mendukung login biometrik.');
+            throw new Error('Browser ini belum mendukung WebAuthn. Buka langsung di Safari (iOS) atau Chrome (Android) melalui HTTPS.');
         }
         if (!username || !password) {
             throw new Error('Username dan password wajib diisi untuk mengaktifkan biometrik.');
@@ -147,7 +161,7 @@ const biometric = {
             throw new Error('Login biometrik belum diaktifkan di perangkat ini.');
         }
         if (!(await biometric.isSupported())) {
-            throw new Error('Perangkat atau browser ini tidak mendukung login biometrik.');
+            throw new Error('Browser ini belum mendukung WebAuthn. Buka langsung di Safari (iOS) atau Chrome (Android) melalui HTTPS.');
         }
 
         const challenge = crypto.getRandomValues(new Uint8Array(32));

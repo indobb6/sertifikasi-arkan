@@ -62,10 +62,10 @@ async function initBiometricProfilUI() {
     const badge = document.getElementById('biometricStatusBadge');
     if (!area || typeof biometric === 'undefined') return;
 
-    const supported = await biometric.isSupported();
-    if (!supported) {
+    const detail = await biometric.getSupportDetail();
+    if (!detail.supported) {
         if (badge) badge.classList.add('hidden');
-        area.innerHTML = `<div class="p-3 rounded-xl bg-gray-50 border border-gray-200 text-gray-500">Perangkat atau browser ini belum mendukung WebAuthn (Sidik Jari / Face ID) atau tidak diakses melalui HTTPS.</div>`;
+        area.innerHTML = `<div class="p-3 rounded-xl bg-gray-50 border border-gray-200 text-gray-600">${detail.reason}</div>`;
         return;
     }
 
@@ -80,8 +80,12 @@ async function initBiometricProfilUI() {
         `;
     } else {
         if (badge) badge.classList.add('hidden');
+        const warningNote = !detail.platformAvailable
+            ? `<p class="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">Info perangkat: Jika aktivasi Face ID / Sidik Jari gagal di mode PWA, coba buka langsung lewat browser Safari / Chrome.</p>`
+            : '';
         area.innerHTML = `
             <div class="space-y-3 p-3.5 rounded-xl bg-gray-50 border border-gray-200">
+                ${warningNote}
                 <div>
                     <label class="block text-[11px] font-bold text-gray-600 uppercase tracking-wide mb-1">Konfirmasi Password Saat Ini</label>
                     <input type="password" id="biometricPassword" placeholder="Masukkan password akun untuk mengunci biometrik" class="w-full px-3.5 py-2 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-xs sm:text-sm">
@@ -127,9 +131,12 @@ async function handleEnableBiometric() {
         showToast('Login cepat biometrik berhasil diaktifkan!');
         await initBiometricProfilUI();
     } catch (error) {
-        const msg = error.name === 'NotAllowedError'
-            ? 'Pendaftaran biometrik dibatalkan atau waktu habis.'
-            : error.message;
+        let msg = error.message;
+        if (error.name === 'NotAllowedError') {
+            msg = 'Pendaftaran biometrik dibatalkan atau waktu habis.';
+        } else if (error.name === 'NotSupportedError' || error.name === 'SecurityError') {
+            msg = 'Face ID / Sidik Jari tidak tersedia di mode browser ini. Pastikan Face ID aktif dan buka langsung di Safari (bukan browser dalam aplikasi).';
+        }
         showToast(msg, 'error');
         await initBiometricProfilUI();
     }
