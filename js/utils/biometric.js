@@ -29,7 +29,9 @@ const biometric = {
 
     isEnrolledForUser: (username) => {
         const rec = biometric.getRecord();
-        return Boolean(rec && rec.username === username && rec.credentialId && rec.ciphertext);
+        if (!rec || !rec.username || !username) return false;
+        return rec.username.toLowerCase() === String(username).trim().toLowerCase()
+            && Boolean(rec.credentialId && rec.ciphertext);
     },
 
     disable: () => {

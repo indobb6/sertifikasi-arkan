@@ -31,7 +31,7 @@ const server = {
 
         if (!authListenerRegistered) {
             authListenerRegistered = true;
-            supabaseClient.auth.onAuthStateChange((event) => {
+            supabaseClient.auth.onAuthStateChange(async (event, session) => {
                 if (event === 'SIGNED_OUT' && state.role && state.role !== 'pengunjung') {
                     state.role = null;
                     state.namaPenguji = null;
@@ -39,6 +39,12 @@ const server = {
                     state.userId = null;
                     localStorage.removeItem('userSession_Arkan');
                     navigate('login');
+                } else if ((event === 'TOKEN_REFRESHED' || event === 'SIGNED_IN') && session?.refresh_token) {
+                    const emailUser = (session.user?.email || '').split('@')[0];
+                    const activeUser = state.username || emailUser;
+                    if (typeof biometric !== 'undefined' && biometric.isEnrolledForUser(activeUser)) {
+                        await biometric.updateRefreshToken(session.refresh_token);
+                    }
                 }
             });
         }
@@ -151,6 +157,10 @@ const server = {
                 
                 const session = { role: state.role, nama: state.namaPenguji, username: state.username, lastView: 'dashboard' };
                 localStorage.setItem('userSession_Arkan', JSON.stringify(session));
+
+                if (typeof biometric !== 'undefined' && biometric.isEnrolledForUser(profile.username) && data.session?.refresh_token) {
+                    await biometric.updateRefreshToken(data.session.refresh_token);
+                }
                 
                 navigate('dashboard');
                 showToast(`Ahlan wa sahlan, ${state.namaPenguji}!`);
@@ -185,8 +195,13 @@ const server = {
             const { data, error } = await supabaseClient.auth.refreshSession({ refresh_token: refreshToken });
 
             if (error || !data || !data.session) {
-                biometric.disable();
-                throw new Error("Sesi biometrik sudah kedaluwarsa. Silakan login ulang dengan username & password.");
+                const errMsg = (error?.message || '').toLowerCase();
+                const isTokenInvalid = errMsg.includes('refresh') || errMsg.includes('token') || errMsg.includes('expired') || errMsg.includes('invalid');
+                if (isTokenInvalid || !error) {
+                    biometric.disable();
+                    throw new Error(`Sesi biometrik sudah kedaluwarsa (${error?.message || 'token tidak valid'}). Silakan login ulang dengan username & password lalu aktifkan kembali.`);
+                }
+                throw new Error("Gagal menghubungkan ke server: " + error.message);
             }
 
             await biometric.updateRefreshToken(data.session.refresh_token);
